@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>오늘의 단어장</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="단어장">
 <style>
 :root{--ink:#0B1220;--sub:#4B5563;--line:#E3E6EC;--blue:#1F4FD8;--soft:#EEF3FF;--warn:#9A3412;--warnbg:#FFF7ED}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -31,7 +37,7 @@ label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--sub)
 .warn{color:var(--warn)!important}.note{padding:12px 14px;border-radius:12px;background:#F6F7F9;font-size:13px;color:#374151;line-height:1.6}.note.w{background:var(--warnbg);color:var(--warn)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{padding:8px 12px;border-radius:18px;background:var(--warnbg);color:var(--warn);font-size:13px;font-weight:700}
 .word{border:1px solid var(--line);border-radius:14px;padding:8px;display:grid;grid-template-columns:1fr 1fr 44px;gap:6px}.word input{padding:9px;font-size:15px}.word button{border:0;background:none;font-size:20px;color:#6B7280;grid-column:3;grid-row:1}.word.dup{border-color:#C2410C;background:var(--warnbg)}.word p{grid-column:1/-1;font-size:12px;color:var(--warn)}
-.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:18px}.logo i{width:36px;height:36px;border-radius:11px;background:var(--blue);display:flex;align-items:center;justify-content:center}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:18px}.logo i{width:40px;height:40px;border-radius:11px;background:#fff;border:1px solid var(--line);box-shadow:0 2px 8px rgba(23,45,110,.1);display:flex;align-items:center;justify-content:center}
 .stage{height:min(500px,56vh);border-radius:32px;background:radial-gradient(circle at 50% 100%,#DFE8FF 0 45%,var(--soft) 46%);display:flex;align-items:center;justify-content:center;margin-top:8px}
 .float{width:220px;min-height:260px;border-radius:24px;background:#fff;box-shadow:8px 20px 44px rgba(23,45,110,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transform:rotate(-3deg)}.float strong{font-size:36px}.float span:first-child{font-size:12px;font-weight:700;color:var(--blue);background:var(--soft);padding:4px 12px;border-radius:12px}
 .dots{display:flex;justify-content:center}.dots button{width:44px;height:36px;border:0;background:none}.dots i{display:inline-block;width:8px;height:8px;border-radius:4px;background:#C3C9D5}.dots .on i{width:24px;background:var(--blue)}
@@ -68,6 +74,8 @@ const SB={
   email:''   // 출제자 계정 이메일
 };
 const remote=!!(SB.url&&SB.key&&SB.email);
+// 출제자 인증 코드(해시). Supabase 연동 시에는 출제자 계정 비밀번호가 인증 코드
+const CODE_SALT='today-words:', CODE_HASH=['5c9b9210d079bb2fc7d32d48841ff96bd143223040894dcdf7c69b3ace9c0a52','f3250890571'];
 const KEY=remote?'today-words-v1-sb':'today-words-v1', $=s=>document.querySelector(s), app=$('#app');
 let storageOk=true;
 const blank=()=>({tests:[],runs:{},draft:null,code:null,session:null,synced:{},config:null,points:[],orders:[]});
@@ -212,10 +220,11 @@ const head=(title,back,label)=>`<div class="top"><h1>${esc(title)}</h1>${back?`<
 const screens={
 cover(){
   const s=[['오늘의 단어','achieve','달성하다'],['시험','O · X','스펠링 · 4지선다'],['마무리 복습','O','매칭 완료']][ui.slide||0];
-  return `<div class="logo"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="8" r="2.5"/><circle cx="18" cy="16" r="2.5"/><path d="M8.5 8c6 0 1 8 7 8"/></svg></i>오늘의 단어장</div>
+  return `<div class="logo"><i><svg width="36" height="36" viewBox="36 29 328 328" aria-hidden="true"><path d="M51 109h9v183c55-12 105-8 140 12v7c-8 0-14-4-20-11H51Z" fill="#F7B52C"/><path d="M349 109h-9v183c-55-12-105-8-140 12v7c8 0 14-4 20-11h129Z" fill="#5B8DEF"/><path d="M68 95h7v182c48-12 92-6 125 17v8c-37-23-84-30-132-15Z" fill="#FFDE8F"/><path d="M332 95h-7v182c-48-12-92-6-125 17v8c37-23 84-30 132-15Z" fill="#5B8DEF"/><path d="M83 80C130 76 172 90 196 110V286C164 263 125 256 83 262Z" fill="#FFDE8F"/><path d="M317 80C270 76 228 90 204 110V286C236 263 275 256 317 262Z" fill="#A9CBFF"/><path d="M243 77h32v94l-16-14-16 14Z" fill="#14284B"/><path fill="#14284B" fill-rule="evenodd" d="M181 119h39l60 147h-35l-12-34h-66l-13 34h-35ZM200 157l-21 47h43Z"/></svg></i>오늘의 단어장</div>
   <div class="stage"><div class="float"><span>${s[0]}</span><strong>${s[1]}</strong><span>${s[2]}</span></div></div>
   <div class="dots">${[0,1,2].map(i=>`<button class="${(ui.slide||0)===i?'on':''}" aria-label="${i+1}번째 소개" data-a="slide" data-v="${i}"><i></i></button>`).join('')}</div>
   <button class="btn end" data-a="go" data-v="home">시작하기</button>
+  ${installed()?'':'<button class="btn line" data-a="install">앱 설치</button>'}${ui.guide?`<div class="note" role="status">${installGuide()}</div>`:''}
   <button class="link" data-a="maker">출제자</button>`;
 },
 home(){
@@ -310,9 +319,8 @@ rewards(){
   ${sent.length?`<div class="h2">발송 완료</div><div class="card">${sent.map(o=>`<div class="item"><b>${esc(o.name)}</b><span>${dayOf(o.sent_at)}</span></div>`).join('')}</div>`:''}`;
 },
 login(){
-  const first=!remote&&!db.code;
-  return head('출제자 인증','cover','뒤로')+`<div class="panel"><div class="q long">${first?'인증 코드 설정':'인증 코드'}</div><small>8자리 이상</small></div>
-  <form data-f="login" style="display:flex;flex-direction:column;gap:12px"><input id="code" type="password" aria-label="인증 코드" autocomplete="off" minlength="8" required>${first?'<input id="code2" type="password" aria-label="인증 코드 확인" placeholder="코드 확인" autocomplete="off" required>':''}<button class="btn">확인</button></form>
+  return head('출제자 인증','cover','뒤로')+`<div class="panel"><div class="q long">인증 코드</div></div>
+  <form data-f="login" style="display:flex;flex-direction:column;gap:12px"><input id="code" type="password" aria-label="인증 코드" autocomplete="off" inputmode="numeric" required><button class="btn">확인</button></form>
   ${ui.err?`<div class="note w" role="alert">${ui.err}</div>`:''}`;
 },
 maker(){
@@ -417,7 +425,19 @@ async function change(online,offline,errText){
   store();ui.err='';render();
 }
 const orderPath=id=>'/rest/v1/orders?id=eq.'+encodeURIComponent(id);
+/* ---------- 앱 설치 ---------- */
+let installEvent=null;
+const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function installGuide(){
+  const ua=navigator.userAgent;
+  if(/KAKAOTALK|NAVER|Instagram|FBAN|Line\//i.test(ua))return '앱 안 브라우저에서는 설치 불가<br>메뉴에서 Chrome 또는 Safari로 열기';
+  if(/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))return 'Safari → 공유 버튼 → 홈 화면에 추가';
+  return 'Chrome 메뉴(⋮) → 홈 화면에 추가 또는 앱 설치';
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e});
+addEventListener('appinstalled',()=>{installEvent=null;if(view==='cover'){ui.guide=false;render()}});
 const actions={
+  install:async()=>{if(installEvent){const e=installEvent;installEvent=null;e.prompt();await e.userChoice}else{ui.guide=true;render()}},
   buy:async v=>{
     if(ui.buy!==v){ui.buy=v;ui.err='';return render()}
     const x=cfg().rewards.find(x=>x.id===v);ui.buy=null;if(!x||balance()<x.cost)return render();
@@ -519,8 +539,7 @@ app.addEventListener('submit',async e=>{
         db.session=toSession(d);store();authed=true;busy=false;return go('maker');
       }catch(x){busy=false;ui.err=x.status===400?'인증 코드 오류':x.status===429?'잠시 후 다시 시도':'서버 연결 안 됨';return render()}
     }
-    if(!db.code){if(c!==$('#code2').value){ui.err='코드 불일치';return render()}const salt=String(Math.random());db.code={salt,h:await hash(c,salt)};save()}
-    else if(await hash(c,db.code.salt)!==db.code.h){ui.err='인증 코드 오류';return render()}
+    if(!CODE_HASH.includes(await hash(c,CODE_SALT))){ui.err='인증 코드 오류';return render()}
     authed=true;go('maker');
   }
 });
@@ -544,6 +563,7 @@ app.addEventListener('change',async e=>{
   db.draft.paste=[db.draft.paste,text.trim()].filter(Boolean).join('\n');save();render();
 });
 render();
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(remote){sync();addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
 })();
 </script>
