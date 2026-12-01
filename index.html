@@ -46,9 +46,9 @@ label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--sub)
 'use strict';
 /* ===== Supabase 설정: 세 칸을 채우면 서버 저장, 비워두면 이 기기에만 저장 ===== */
 const SB={
-  url:'',    // Project URL  예) https://abcd1234.supabase.co
-  key:'',    // Publishable key (sb_publishable_...)  ※ secret key 금지
-  email:''   // 출제자 계정 이메일
+  url:'https://mntdltwqmbwzqgvteobc.supabase.co',    // Project URL  예) https://abcd1234.supabase.co
+  key:'sb_publishable_IxZ4pfaTPvXjEBJMADCSBg__bAqQlgA',    // Publishable key (sb_publishable_...)  ※ secret key 금지
+  email:'edwardx090@naver.com'   // 출제자 계정 이메일
 };
 const remote=!!(SB.url&&SB.key&&SB.email);
 const KEY=remote?'today-words-v1-sb':'today-words-v1', $=s=>document.querySelector(s), app=$('#app');
