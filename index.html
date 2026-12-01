@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>오늘의 단어장</title>
+<style>
+:root{--ink:#0B1220;--sub:#4B5563;--line:#E3E6EC;--blue:#1F4FD8;--soft:#EEF3FF;--warn:#9A3412;--warnbg:#FFF7ED}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard','Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:var(--ink);background:#F3F4F7}
+#app{max-width:430px;margin:0 auto;min-height:100vh;min-height:100dvh;background:#fff;padding:20px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:default}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:8px}.top h1{font-size:19px}
+.link{border:0;background:none;color:var(--blue);font-weight:700;font-size:14px;min-height:44px;padding:0 4px}
+.btn{min-height:54px;border:0;border-radius:16px;background:var(--blue);color:#fff;font-weight:700;font-size:16px;padding:0 18px;flex-shrink:0}
+.btn.dark{background:var(--ink)}.btn.line{background:#fff;color:var(--ink);border:1.5px solid #D5DAE5}.btn:disabled{background:var(--line);color:var(--sub)}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}.end{margin-top:auto}
+.card{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px;padding:8px 14px;border:0;border-bottom:1px solid #EEF0F4;background:#fff;width:100%;text-align:left;font-size:14px}
+.item:last-child{border-bottom:0}.item small{display:block;color:var(--sub);font-size:12px}
+.hero{padding:18px;border-radius:18px;background:var(--ink);color:#fff;display:flex;flex-direction:column;gap:10px}.hero small{color:#C7CEDD}
+.bar{height:8px;border-radius:4px;background:#E8ECF5;overflow:hidden;flex-shrink:0}.bar i{display:block;height:100%;background:var(--blue)}.hero .bar{background:#29324A}.hero .bar i{background:#6E93FF}
+.panel{padding:30px 20px;border-radius:20px;background:var(--soft);text-align:center}.panel .q{font-size:30px;font-weight:800;line-height:1.4;overflow-wrap:anywhere}.panel .q.long{font-size:20px}.panel small{color:var(--sub)}
+.opt{min-height:56px;border:1.5px solid var(--line);border-radius:14px;background:#fff;padding:8px 16px;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:16px;overflow-wrap:anywhere}
+.opt.on{border-color:var(--blue);background:var(--soft)}.opt.bad{border-color:#C2410C;background:var(--warnbg)}.opt b{color:var(--blue)}
+input,textarea{border:1.5px solid #D5DAE5;border-radius:12px;padding:12px;background:#fff;width:100%;font-size:16px}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--sub)}
+.tabs{display:flex;gap:6px}.tabs button{flex:1;min-height:44px;border:1.5px solid #D5DAE5;border-radius:12px;background:#fff;font-size:13px;font-weight:700}.tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.week div{border:1.5px solid var(--line);border-radius:10px;text-align:center;padding:6px 0;font-size:11px;min-height:64px}.week .today{border-color:var(--blue);background:var(--soft)}.week b{display:block;font-size:15px}.week em{font-style:normal;font-weight:700;color:var(--blue)}
+.warn{color:var(--warn)!important}.note{padding:12px 14px;border-radius:12px;background:#F6F7F9;font-size:13px;color:#374151;line-height:1.6}.note.w{background:var(--warnbg);color:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{padding:8px 12px;border-radius:18px;background:var(--warnbg);color:var(--warn);font-size:13px;font-weight:700}
+.word{border:1px solid var(--line);border-radius:14px;padding:8px;display:grid;grid-template-columns:1fr 1fr 44px;gap:6px}.word input{padding:9px;font-size:15px}.word button{border:0;background:none;font-size:20px;color:#6B7280;grid-column:3;grid-row:1}.word.dup{border-color:#C2410C;background:var(--warnbg)}.word p{grid-column:1/-1;font-size:12px;color:var(--warn)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:18px}.logo i{width:36px;height:36px;border-radius:11px;background:var(--blue);display:flex;align-items:center;justify-content:center}
+.stage{height:min(500px,56vh);border-radius:32px;background:radial-gradient(circle at 50% 100%,#DFE8FF 0 45%,var(--soft) 46%);display:flex;align-items:center;justify-content:center;margin-top:8px}
+.float{width:220px;min-height:260px;border-radius:24px;background:#fff;box-shadow:8px 20px 44px rgba(23,45,110,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transform:rotate(-3deg)}.float strong{font-size:36px}.float span:first-child{font-size:12px;font-weight:700;color:var(--blue);background:var(--soft);padding:4px 12px;border-radius:12px}
+.dots{display:flex;justify-content:center}.dots button{width:44px;height:36px;border:0;background:none}.dots i{display:inline-block;width:8px;height:8px;border-radius:4px;background:#C3C9D5}.dots .on i{width:24px;background:var(--blue)}
+.flash{min-height:320px;border:0;border-radius:24px;background:var(--soft);padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow-wrap:anywhere}.flash.back{background:var(--blue);color:#fff}.flash strong{font-size:36px}
+.big{font-size:52px;font-weight:800;color:var(--blue);text-align:center}.h2{font-size:14px;font-weight:700;margin-top:4px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(()=>{
+'use strict';
+/* ===== Supabase 설정: 세 칸을 채우면 서버 저장, 비워두면 이 기기에만 저장 ===== */
+const SB={
+  url:'',    // Project URL  예) https://abcd1234.supabase.co
+  key:'',    // Publishable key (sb_publishable_...)  ※ secret key 금지
+  email:''   // 출제자 계정 이메일
+};
+const remote=!!(SB.url&&SB.key&&SB.email);
+const KEY=remote?'today-words-v1-sb':'today-words-v1', $=s=>document.querySelector(s), app=$('#app');
+let storageOk=true;
+const blank=()=>({tests:[],runs:{},draft:null,code:null,session:null,synced:{}});
+let db=blank();
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.tests))db=Object.assign(blank(),v)}catch(e){storageOk=false}
+Object.values(db.runs).forEach(r=>(r.plan||[]).forEach(q=>{if(q.type===3)q.type=2}));
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));storageOk=true}catch(e){storageOk=false}};
+let pushTimer=null, netErr=false, busy=false;
+const save=()=>{store();if(remote){clearTimeout(pushTimer);pushTimer=setTimeout(sync,700)}};
+const sig=words=>{let h=5381;for(const c of JSON.stringify(words.map(w=>[w.en,w.ko])))h=(h*33^c.charCodeAt(0))>>>0;return h};
+
+/* ---------- Supabase ---------- */
+async function request(path,{method='GET',body,prefer,token}={}){
+  const headers={apikey:SB.key,'Content-Type':'application/json'};
+  if(token)headers.Authorization='Bearer '+token;
+  if(prefer)headers.Prefer=prefer;
+  const res=await fetch(SB.url.replace(/\/+$/,'')+path,{method,headers,body:body&&JSON.stringify(body)});
+  if(!res.ok){const e=new Error('HTTP '+res.status);e.status=res.status;throw e}
+  const text=await res.text();return text?JSON.parse(text):null;
+}
+const toSession=d=>({access:d.access_token,refresh:d.refresh_token,until:Date.now()+d.expires_in*1000});
+let refreshing=null;
+async function token(){
+  if(!db.session)return null;
+  if(db.session.until-60000>Date.now())return db.session.access;
+  refreshing=refreshing||request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:db.session.refresh}})
+    .then(d=>{db.session=toSession(d);store()})
+    .catch(e=>{if(e.status>=400&&e.status<500&&e.status!==429){db.session=null;authed=false;store()}else throw e})
+    .finally(()=>{refreshing=null});
+  await refreshing;
+  return db.session&&db.session.access;
+}
+const api=async(path,o={})=>request(path,Object.assign({token:await token()},o));
+const asMaker=async(path,o)=>{if(!await token()){const e=new Error('auth');e.status=401;throw e}return api(path,o)};
+const putTest=t=>asMaker('/rest/v1/tests?on_conflict=id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
+  body:{id:t.id,name:t.name,date:t.date,time:t.time,words:t.words,publish_at:new Date(t.date+'T'+t.time).toISOString()}});
+
+// 내려받아 합친 뒤, 바뀐 풀이 기록을 올림
+let syncing=false, again=false, gen=0; // gen: 출제/삭제 중 받은 옛 목록은 버림
+async function sync(){
+  if(!remote)return;
+  if(syncing){again=true;return}
+  syncing=true;const before=netErr, g=gen;
+  try{
+    const tests=await api('/rest/v1/tests?select=id,name,date,time,words');
+    const rows=await api('/rest/v1/runs?select=test_id,data');
+    const safe=['cover','home','maker'].includes(view);
+    const old=JSON.stringify([db.tests,db.runs]);
+    if(safe&&g===gen){
+      // jsonb는 키 순서가 바뀌므로 단어는 en, ko 순으로 다시 맞춤
+      db.tests=tests.map(t=>({...t,words:t.words.map(w=>({en:w.en,ko:w.ko}))}));
+      const server=new Map(rows.map(r=>[r.test_id,r.data]));
+      for(const id of new Set([...Object.keys(db.runs),...server.keys()])){
+        const t=testById(id), local=db.runs[id], was=db.synced[id], got=server.get(id);
+        const dirty=local&&was!==undefined&&JSON.stringify(local)!==was;
+        if(!t||(!got&&was!==undefined)){delete db.runs[id];delete db.synced[id];continue}
+        if(got&&!dirty){db.runs[id]=got;db.synced[id]=JSON.stringify(got)}
+        const r=db.runs[id];
+        if(r&&r.sig!==undefined&&r.sig!==sig(t.words)){delete db.runs[id];delete db.synced[id]}
+      }
+    }
+    for(const [id,r] of Object.entries(db.runs)){
+      const t=testById(id), now=JSON.stringify(r);
+      if(!t||now===db.synced[id]||(db.synced[id]===undefined&&rows.some(x=>x.test_id===id))||(r.sig!==undefined&&r.sig!==sig(t.words)))continue;
+      try{await api('/rest/v1/runs?on_conflict=test_id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:{test_id:id,data:JSON.parse(now),updated_at:new Date().toISOString()}});db.synced[id]=now}
+      catch(e){if(![401,403,409].includes(e.status))throw e}
+    }
+    netErr=false;store();
+    if(safe&&['cover','home','maker'].includes(view)&&(before||old!==JSON.stringify([db.tests,db.runs])))render();
+  }catch(e){netErr=true;if(!before&&['home','maker'].includes(view))render()}
+  finally{syncing=false;if(again){again=false;sync()}}
+}
+let view='cover', ui={}, authed=remote&&!!db.session;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const addDays=(s,n)=>{const d=new Date(s+'T00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const md=s=>{const d=new Date(s+'T00:00');return (d.getMonth()+1)+'.'+d.getDate()+' ('+'일월화수목금토'[d.getDay()]+')'};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>s.toLowerCase().replace(/\s+/g,'');
+const isOpen=t=>new Date(t.date+'T'+(t.time||'00:00'))<=new Date();
+const openTests=()=>db.tests.filter(isOpen).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+const testById=id=>db.tests.find(t=>t.id===id);
+const run=id=>db.runs[id]||(db.runs[id]={known:[],unsure:[],sig:sig(testById(id).words)});
+const status=t=>{const r=db.runs[t.id]||{};if(r.done)return{k:r.late?'late':'done',text:(r.late?'지각 ':'')+r.score+' / '+r.total};if(r.plan&&r.i>0)return{k:'ing',text:'푸는 중 '+r.i+' / '+r.plan.length};return t.date<today()?{k:'miss',text:'미응시'}:{k:'new',text:'시작 전'}};
+
+/* ---------- 단어 파싱 ---------- */
+function parseLine(raw){
+  let line=raw.replace(/^\s*\d+\s*[.)]?\s+/,'').trim();
+  if(!line)return null;
+  let en,ko;
+  if(/\t|\|/.test(line)){[en,ko]=line.split(/\t|\|/).map(s=>s.trim()).filter(Boolean)}
+  else{
+    const m=line.match(/^([A-Za-z][A-Za-z'’\-\/ .]*?)\s*(?:[,:=–—]|\s-\s|\s)\s*([~(\[]*[^A-Za-z]*[가-힣].*)$/);
+    if(!m)return{bad:raw};
+    en=m[1].trim();ko=m[2].trim();
+    const x=ko.match(/^(.*?[가-힣)\]])\s*[,;\/]?\s+([A-Z][a-zA-Z' ].*)$/)||ko.match(/^(.*?[가-힣)\]])\s*,\s*([A-Z].*)$/);
+    if(x)ko=x[1].trim(); // 뒤에 붙은 예문은 버림
+  }
+  if(!en||!ko||!/[A-Za-z]/.test(en))return{bad:raw};
+  return{en,ko};
+}
+const parseText=t=>{const ok=[],bad=[];t.split(/\r?\n/).forEach(l=>{const r=parseLine(l);if(r)(r.bad?bad:ok).push(r.bad||r)});return{ok,bad}};
+const mainEn=w=>w.en.split('/')[0].trim();
+
+/* ---------- 시험 구성 ---------- */
+function makePlan(words,only){
+  const types=shuffle((only||words).map((_,i)=>i%3));
+  const plan=shuffle(only||words.map((_,i)=>i)).map((w,n)=>({w,type:types[n]}));
+  plan.forEach(q=>{
+    const w=words[q.w], seenKo=new Set([w.ko]), seenEn=new Set([norm(mainEn(w))]), others=[];
+    shuffle(words.map((_,i)=>i)).forEach(i=>{const o=words[i];if(!seenKo.has(o.ko)&&!seenEn.has(norm(mainEn(o)))){seenKo.add(o.ko);seenEn.add(norm(mainEn(o)));others.push(i)}});
+    if(q.type===1){q.truth=!others.length||Math.random()<.5;q.shown=q.truth?q.w:others[0]}
+    if(q.type>1)q.opts=shuffle([q.w,...others.slice(0,3)]);
+  });
+  return plan;
+}
+
+/* ---------- 화면 ---------- */
+const head=(title,back,label)=>`<div class="top"><h1>${esc(title)}</h1>${back?`<button class="link" data-a="go" data-v="${back}">${label||'닫기'}</button>`:''}</div>`;
+const screens={
+cover(){
+  const s=[['오늘의 단어','achieve','달성하다'],['시험','O · X','스펠링 · 4지선다'],['마무리 복습','O','매칭 완료']][ui.slide||0];
+  return `<div class="logo"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="8" r="2.5"/><circle cx="18" cy="16" r="2.5"/><path d="M8.5 8c6 0 1 8 7 8"/></svg></i>오늘의 단어장</div>
+  <div class="stage"><div class="float"><span>${s[0]}</span><strong>${s[1]}</strong><span>${s[2]}</span></div></div>
+  <div class="dots">${[0,1,2].map(i=>`<button class="${(ui.slide||0)===i?'on':''}" aria-label="${i+1}번째 소개" data-a="slide" data-v="${i}"><i></i></button>`).join('')}</div>
+  <button class="btn end" data-a="go" data-v="home">시작하기</button>
+  <button class="link" data-a="maker">출제자</button>`;
+},
+home(){
+  const list=openTests(), t=list.find(x=>x.date===today()&&!(db.runs[x.id]||{}).done)||list.find(x=>!(db.runs[x.id]||{}).done);
+  const done=list.filter(x=>(db.runs[x.id]||{}).done);
+  const learned=done.reduce((a,x)=>a+db.runs[x.id].total,0), all=list.reduce((a,x)=>a+x.words.length,0);
+  const avg=done.length?Math.round(done.reduce((a,x)=>a+db.runs[x.id].score/db.runs[x.id].total,0)/done.length*100):0;
+  const days=new Set(Object.values(db.runs).filter(r=>r.done).map(r=>r.day));
+  let streak=0,d=days.has(today())?today():addDays(today(),-1);while(days.has(d)){streak++;d=addDays(d,-1)}
+  const monday=addDays(today(),-((new Date().getDay()+6)%7));
+  const week=[0,1,2,3,4,5,6].map(i=>{const day=addDays(monday,i),ts=list.filter(x=>x.date===day).map(status);let m='';if(ts.length)m=ts.some(s=>s.k==='miss')?'<em class="warn">미응시</em>':ts.some(s=>s.k==='late')?'<em class="warn">지각</em>':ts.every(s=>s.k==='done')?'<em>O</em>':'<em>대기</em>';return `<div class="${day===today()?'today':''}">${'월화수목금토일'[i]}<b>${+day.slice(8)}</b>${m}</div>`}).join('');
+  const f=ui.filter||'all';
+  const rows=list.filter(x=>f==='all'||(f==='done')===!!(db.runs[x.id]||{}).done).map(x=>{const s=status(x);return `<button class="item" data-a="open" data-v="${x.id}"><span><b>${esc(x.name)}</b><small>${md(x.date)} · ${x.words.length}단어</small></span><b class="${s.k==='miss'||s.k==='late'?'warn':''}">${s.text}</b></button>`}).join('');
+  const r=t&&db.runs[t.id];
+  return head('내 학습','cover','표지로')+
+  (t?`<div class="hero"><small>${md(t.date)} · ${t.date<today()?'마감 지남':'자정 마감'}</small><b style="font-size:20px">${esc(t.name)} · ${t.words.length}단어</b><small>${status(t).text}</small>
+    <div class="row"><button class="btn line" data-a="study" data-v="${t.id}">학습</button><button class="btn" data-a="open" data-v="${t.id}">${r&&r.plan&&r.i>0?'이어서 풀기':'시험'}</button></div></div>`
+  :`<div class="note">${list.length?'모든 시험 완료':'등록된 시험 없음'}</div>`)+
+  `<div class="note">누적 ${learned} / ${all}단어 · 평균 ${avg}점 · 연속 ${streak}일</div><div class="week">${week}</div>
+  <div class="tabs">${[['all','전체'],['done','완료'],['todo','미완료']].map(([k,l])=>`<button class="${f===k?'on':''}" data-a="filter" data-v="${k}">${l}</button>`).join('')}</div>
+  ${rows?`<div class="card">${rows}</div>`:''}`;
+},
+study(){
+  const t=testById(ui.id), r=run(t.id), tab=ui.tab||'card';
+  const queue=t.words.map((_,i)=>i).filter(i=>!r.known.includes(i));
+  if(!ui.queue)ui.queue=queue;
+  const q=ui.queue.filter(i=>!r.known.includes(i)), i=q[0], w=t.words[i];
+  const tabs=`<div class="tabs">${[['card','단어 카드'],['list','전체 목록'],['unsure','모름 '+r.unsure.length]].map(([k,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-v="${k}">${l}</button>`).join('')}</div>`;
+  let body;
+  if(tab==='card'){
+    body=w?`<div class="note">남은 ${q.length}개 · 암기 ${r.known.length}개</div>
+    <button class="flash ${ui.back?'back':''}" data-a="flip"><strong>${esc(ui.back?w.ko:mainEn(w))}</strong></button>
+    <button class="btn line" data-a="speak" data-v="${i}">발음</button>
+    <div class="row"><button class="btn line warn" data-a="again" data-v="${i}">모름</button><button class="btn" data-a="know" data-v="${i}">암기</button></div>`
+    :`<div class="panel"><div class="q">학습 완료</div></div>`;
+  }else{
+    const ids=t.words.map((_,i)=>i).filter(i=>tab==='list'||r.unsure.includes(i));
+    body=`<button class="btn line" data-a="hide">${ui.hide?'뜻 보기':'뜻 가리기'}</button>`+(tab==='unsure'&&ids.length?`<button class="btn" data-a="unsureCards">카드로 복습</button>`:'')+
+    (ids.length?`<div class="card">${ids.map(i=>`<button class="item" data-a="peek" data-v="${i}"><b>${esc(mainEn(t.words[i]))}</b><span>${ui.hide&&!(ui.seen||[]).includes(i)?'••••':esc(t.words[i].ko)}</span></button>`).join('')}</div>`:'<div class="note">단어 없음</div>');
+  }
+  return head(t.name+' 학습','home')+tabs+body+`<button class="link end" data-a="restudy">처음부터</button><button class="btn dark" data-a="open" data-v="${t.id}">시험</button>`;
+},
+test(){
+  const t=testById(ui.id), r=ui.practice||run(t.id), q=r.plan[ui.answered?r.i-1:r.i], w=t.words[q.w];
+  const n=ui.answered?r.i:r.i+1, names=['스펠링','O·X','4지선다'];
+  let text=w.ko, labels=[], ans=-1;
+  if(q.type===1){text=mainEn(w)+' = '+t.words[q.shown].ko;labels=['O','X'];ans=q.truth?0:1}
+  if(q.type===2){text=mainEn(w);labels=q.opts.map(i=>t.words[i].ko);ans=q.opts.indexOf(q.w)}
+  const a=ui.answered;
+  return head(ui.practice?'틀린 단어 연습':t.name+' 시험','home',ui.practice?'그만하기':'저장하고 나가기')+
+  `<div class="bar"><i style="width:${r.i/r.plan.length*100}%"></i></div><div class="top"><span class="chips"><span style="background:var(--ink);color:#fff">${names[q.type]}</span></span><small>${n} / ${r.plan.length}</small></div>
+  <div class="panel"><div class="q">${esc(text)}</div></div>`+
+  (q.type===0?`<form data-f="spell" style="display:flex;flex-direction:column;gap:12px"><input id="spell" aria-label="영어 단어 입력" value="${esc(a?a.value:'')}" ${a?'disabled':''} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="text-align:center;font-size:22px">${a?'':'<button class="btn">확인</button>'}</form>`
+  :labels.map((l,i)=>`<button class="opt ${a&&i===ans?'on':a&&i===a.pick?'bad':''}" data-a="pick" data-v="${i}" data-ans="${ans}"><span>${esc(l)}</span><b>${a&&i===ans?'O':''}</b></button>`).join(''))+
+  (a?`<div class="note ${a.ok?'':'w'}" role="status">${a.ok?'정답':q.type===0?'오답 · '+esc(w.en):'오답'}</div><button class="btn dark end" data-a="next">다음</button>`:'');
+},
+between(){
+  const r=ui.practice||db.runs[ui.id];
+  return head('시험 완료','home','홈으로')+`<div class="big" style="margin-top:60px">${r.score} / ${r.total}</div><button class="btn end" data-a="match">매칭 복습</button><button class="btn line" data-a="go" data-v="result">결과 보기</button>`;
+},
+match(){
+  const t=testById(ui.id), m=ui.m, page=m.order.slice(m.page*8,m.page*8+8), pages=Math.ceil(m.order.length/8);
+  const btn=(side,i)=>{const on=m.sel&&m.sel.side===side&&m.sel.i===i, done=m[side].includes(i), bad=m.wrong&&m.wrong.some(x=>x.side===side&&x.i===i);return `<button class="opt ${done||on?'on':bad?'bad':''}" data-a="link" data-side="${side}" data-v="${i}"><span>${esc(side==='L'?mainEn(t.words[i]):t.words[i].ko)}</span><b>${done?'O':''}</b></button>`};
+  const full=m.L.length===page.length;
+  return head('매칭 복습','home','홈으로')+`<div class="bar"><i style="width:${m.L.length/page.length*100}%"></i></div><div class="note ${m.wrong?'w':''}">${m.wrong?'오답 · ':''}${m.page+1} / ${pages}</div>
+  <div class="row" style="align-items:flex-start"><div style="display:flex;flex-direction:column;gap:8px">${page.map(i=>btn('L',i)).join('')}</div><div style="display:flex;flex-direction:column;gap:8px">${m.right.map(i=>btn('R',i)).join('')}</div></div>
+  <button class="btn dark end" data-a="matchNext" ${full?'':'disabled'}>${!full?m.L.length+' / '+page.length:m.page+1<pages?'다음':'결과 보기'}</button>`;
+},
+result(){
+  const t=testById(ui.id), r=ui.practice||db.runs[ui.id];
+  return head(ui.practice?'연습 결과':'시험 결과','home','홈으로')+`<div class="panel"><small>${esc(t.name)}${r.late?' · 지각 완료':''}</small><div class="big">${r.score} / ${r.total}</div></div>
+  <div class="h2">틀린 단어 ${r.wrong.length}개</div>${r.wrong.length?`<div class="card">${r.wrong.map(i=>`<div class="item"><b>${esc(mainEn(t.words[i]))}</b><span>${esc(t.words[i].ko)}</span></div>`).join('')}</div><button class="btn end" data-a="practice">틀린 단어 다시 풀기</button>`:'<div class="note">오답 없음</div>'}<button class="btn line ${r.wrong.length?'':'end'}" data-a="go" data-v="home">홈</button>`;
+},
+login(){
+  const first=!remote&&!db.code;
+  return head('출제자 인증','cover','뒤로')+`<div class="panel"><div class="q long">${first?'인증 코드 설정':'인증 코드'}</div><small>8자리 이상</small></div>
+  <form data-f="login" style="display:flex;flex-direction:column;gap:12px"><input id="code" type="password" aria-label="인증 코드" autocomplete="off" minlength="8" required>${first?'<input id="code2" type="password" aria-label="인증 코드 확인" placeholder="코드 확인" autocomplete="off" required>':''}<button class="btn">확인</button></form>
+  ${ui.err?`<div class="note w" role="alert">${ui.err}</div>`:''}`;
+},
+maker(){
+  const list=openTests(), cur=list[0], wrong={};
+  list.forEach(t=>((db.runs[t.id]||{}).wrong||[]).forEach(i=>{const k=mainEn(t.words[i]);wrong[k]=(wrong[k]||0)+1}));
+  const top=Object.entries(wrong).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const all=[...db.tests].sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  const s=cur&&status(cur);
+  return head('출제자 홈','cover','표지로')+
+  (cur?`<div class="hero"><small>최근 공개 · ${md(cur.date)}</small><b style="font-size:20px">${esc(cur.name)}</b><small>${s.text}</small></div>`:'')+
+  `<button class="btn" data-a="new">+ 새 시험</button>${db.draft?'<button class="btn line" data-a="resume">임시저장 불러오기</button>':''}
+  <div class="h2">시험 목록</div>${all.length?`<div class="card">${all.map(t=>{const open=isOpen(t),s=status(t);return `<div class="item"><span><b>${esc(t.name)}</b><small>${md(t.date)} ${t.time} · ${t.words.length}단어</small><small class="${s.k==='miss'||s.k==='late'?'warn':''}">${open?s.text:'예약됨'}</small></span><span><button class="link" data-a="edit" data-v="${t.id}">수정</button> <button class="link warn" data-a="del" data-v="${t.id}">${ui.del===t.id?'정말 삭제':'삭제'}</button></span></div>`}).join('')}</div>`:'<div class="note">등록된 시험 없음</div><button class="btn line" data-a="sample">예시 추가</button>'}
+  ${remote?'<button class="link end" data-a="logout">로그아웃</button>':''}
+  ${top.length?`<div class="h2">자주 틀린 단어</div><div class="chips">${top.map(([w,n])=>`<span>${esc(w)} · ${n}회</span>`).join('')}</div>`:''}`;
+},
+editor(){
+  const d=db.draft;
+  return head(d.id?'시험 수정':'새 시험','maker','뒤로')+
+  `<label>시험 이름<input data-d="name" value="${esc(d.name)}"></label>
+  <div class="row"><label>공개 날짜<input type="date" data-d="date" value="${d.date}"></label><label>시간<input type="time" data-d="time" value="${d.time}"></label></div>
+  <label>일괄 입력<textarea id="paste" data-d="paste" rows="5" placeholder="achieve 달성하다&#10;maintain - 유지하다, 지속하다&#10;reduce, 줄이다">${esc(d.paste||'')}</textarea></label>
+  <div class="note" id="preview"></div>
+  <div class="row"><button class="btn" data-a="addPaste">목록에 추가</button><label class="btn line" style="display:flex;align-items:center;justify-content:center;color:var(--ink)">파일 불러오기<input type="file" id="file" accept=".txt,.csv,.tsv" hidden></label></div>
+  <div class="h2">단어 추가</div>
+  <form data-f="quick" class="row"><input id="qen" aria-label="영어" placeholder="영어" autocapitalize="off" autocomplete="off" enterkeyhint="next"><input id="qko" aria-label="뜻" placeholder="뜻" autocomplete="off" enterkeyhint="done"><button class="btn" style="flex:0 0 64px;padding:0">추가</button></form>
+  <div class="top"><span class="h2">단어 목록</span><b id="count" style="color:var(--blue)"></b></div>
+  ${d.words.map((w,i)=>`<div class="word" data-i="${i}"><input data-w="en" aria-label="${i+1}번 영어" value="${esc(w.en)}" autocapitalize="off"><input data-w="ko" aria-label="${i+1}번 뜻" value="${esc(w.ko)}"><button data-a="rm" data-v="${i}" aria-label="${i+1}번 삭제">×</button><p></p></div>`).join('').trim()}
+  ${ui.undo?'<button class="link" data-a="undo">삭제 취소</button>':''}
+  ${ui.err?`<div class="note w" role="alert">${ui.err}</div>`:''}
+  <button class="btn dark" data-a="publish">${d.id?'수정 저장':'예약 저장'}</button>`;
+}
+};
+
+function checks(){
+  if(view!=='editor')return;
+  const d=db.draft, n={};
+  d.words.forEach(w=>{const k=norm(w.en);if(k)n[k]=(n[k]||0)+1});
+  document.querySelectorAll('.word').forEach(el=>{const w=d.words[el.dataset.i];const msg=[];if(!w.en.trim()||!w.ko.trim())msg.push('영어·뜻 필수');if(n[norm(w.en)]>1)msg.push('중복 단어');el.classList.toggle('dup',msg.length>0);el.querySelector('p').textContent=msg.join(' · ')});
+  $('#count').textContent=d.words.length+' / 40';
+  const p=parseText(d.paste||'');
+  $('#preview').hidden=!(d.paste||'').trim();
+  $('#preview').textContent=`인식 ${p.ok.length}개`+(p.bad.length?` · 확인 필요 ${p.bad.length}줄: ${p.bad.slice(0,3).join(' / ')}`:'');
+}
+let last='';
+function render(){
+  const y=window.scrollY;
+  app.innerHTML=(storageOk?'':'<div class="note w">저장 불가 · 창을 닫으면 삭제됨</div>')+(netErr&&['home','maker'].includes(view)?'<div class="note w">서버 연결 안 됨</div>':'')+screens[view]();
+  checks();
+  window.scrollTo(0,last===view?y:0);last=view;
+}
+const go=(v,extra)=>{view=v;ui=Object.assign({},extra);render();if(['cover','home','maker'].includes(v))sync()};
+
+const nextDraft=()=>{const l=[...db.tests].sort((a,b)=>a.date.localeCompare(b.date)).pop();const date=l&&l.date>=today()?addDays(l.date,1):today();return{id:null,name:'Day '+(db.tests.length+1),date,time:'08:00',words:[],paste:''}};
+function addWords(list){const d=db.draft;d.words.push(...list.map(w=>({en:w.en,ko:w.ko})));save()}
+function startTest(id){
+  const t=testById(id), r=run(id);
+  if(r.done)return go('result',{id});
+  if(!r.plan){r.plan=makePlan(t.words);r.i=0;r.score=0;r.total=r.plan.length;r.wrong=[];save()}
+  if(r.i>=r.plan.length)return finish(id,r);
+  go('test',{id});
+}
+function finish(id,r){const t=testById(id);r.done=true;r.day=today();r.late=today()>t.date;save();go('between',{id})}
+function answer(ok,extra){
+  if(ui.answered)return;
+  const r=ui.practice||db.runs[ui.id], q=r.plan[r.i];
+  if(ok)r.score++;else r.wrong.push(q.w);
+  r.i++;ui.answered=Object.assign({ok},extra);
+  if(!ui.practice)save();render();
+}
+function matchPage(m){const page=m.order.slice(m.page*8,m.page*8+8);Object.assign(m,{L:[],R:[],sel:null,wrong:null,right:shuffle(page)});if(page.length>1&&m.right.every((v,i)=>v===page[i]))m.right.push(m.right.shift())}
+
+const actions={
+  go:v=>go(v,view==='between'&&v==='result'?{id:ui.id,practice:ui.practice}:{}),
+  slide:v=>{ui.slide=+v;render()},
+  maker:()=>go(authed?'maker':'login'),
+  filter:v=>{ui.filter=v;render()},
+  open:v=>startTest(v),
+  study:v=>go('study',{id:v}),
+  tab:v=>{ui.tab=v;ui.back=false;ui.seen=[];render()},
+  flip:()=>{ui.back=!ui.back;render()},
+  speak:v=>{if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(mainEn(testById(ui.id).words[+v]));u.lang='en-US';speechSynthesis.speak(u)},
+  again:v=>{const r=run(ui.id),i=+v;if(!r.unsure.includes(i))r.unsure.push(i);ui.queue=[...ui.queue.filter(x=>x!==i&&!r.known.includes(x)),i];ui.back=false;save();render()},
+  know:v=>{const r=run(ui.id),i=+v;r.known.push(i);r.unsure=r.unsure.filter(x=>x!==i);ui.back=false;save();render()},
+  unsureCards:()=>{const r=run(ui.id),u=[...r.unsure];r.known=r.known.filter(i=>!u.includes(i));ui.queue=u;ui.tab='card';save();render()},
+  restudy:()=>{const r=run(ui.id);r.known=[];ui.queue=null;ui.back=false;ui.tab='card';save();render()},
+  hide:()=>{ui.hide=!ui.hide;ui.seen=[];render()},
+  peek:v=>{(ui.seen=ui.seen||[]).push(+v);render()},
+  pick:(v,el)=>answer(+v===+el.dataset.ans,{pick:+v}),
+  next:()=>{const r=ui.practice||db.runs[ui.id];ui.answered=null;if(r.i<r.plan.length)return render();if(ui.practice)return go('between',{id:ui.id,practice:r});finish(ui.id,r)},
+  match:()=>{const t=testById(ui.id),ids=ui.practice?ui.practice.plan.map(q=>q.w):t.words.map((_,i)=>i);const m={order:shuffle(ids),page:0};matchPage(m);go('match',{id:ui.id,practice:ui.practice,m})},
+  link:(v,el)=>{const m=ui.m,side=el.dataset.side,i=+v,t=testById(ui.id);if(m[side].includes(i))return;if(!m.sel||m.sel.side===side){m.sel={side,i};m.wrong=null}else{const l=side==='L'?i:m.sel.i,r=side==='R'?i:m.sel.i;if(t.words[l].ko===t.words[r].ko){m.L.push(l);m.R.push(r);m.wrong=null}else m.wrong=[m.sel,{side,i}];m.sel=null}render()},
+  matchNext:()=>{const m=ui.m;if((m.page+1)*8<m.order.length){m.page++;matchPage(m);render()}else go('result',{id:ui.id,practice:ui.practice})},
+  practice:()=>{const r=ui.practice||db.runs[ui.id],plan=makePlan(testById(ui.id).words,[...r.wrong]);go('test',{id:ui.id,practice:{plan,i:0,score:0,total:plan.length,wrong:[]}})},
+  new:()=>{if(db.draft&&db.draft.words.length&&!ui.confirmNew){ui.confirmNew=true;render();const b=$('[data-a=new]');b.textContent='임시저장 삭제 후 새로 작성';return}db.draft=nextDraft();save();go('editor')},
+  resume:()=>go('editor'),
+  edit:v=>{db.draft=Object.assign(JSON.parse(JSON.stringify(testById(v))),{paste:''});save();go('editor')},
+  del:async v=>{if(ui.del!==v){ui.del=v;return render()}if(busy)return;
+    if(remote){busy=true;gen++;try{await asMaker('/rest/v1/tests?id=eq.'+encodeURIComponent(v),{method:'DELETE'})}catch(e){busy=false;return fail(e)}busy=false}
+    db.tests=db.tests.filter(t=>t.id!==v);delete db.runs[v];delete db.synced[v];ui.del=null;save();render()},
+  logout:()=>{db.session=null;authed=false;db.tests=[];db.runs={};db.synced={};store();go('cover')},
+  sample:async()=>{const text='achieve, 달성하다\nmaintain, 유지하다\nrequire, 요구하다\nexpand, 확장하다\nreduce, 줄이다\nprovide, 제공하다\ninspect, 검사하다\napprove, 승인하다\nimprove, 개선하다\nconfirm, 확인하다';const t=({id:'t'+Date.now(),name:'예시 Day 1',date:today(),time:'00:00',words:parseText(text).ok});if(remote){gen++;try{await putTest(t)}catch(e){return fail(e)}}db.tests.push(t);save();render()},
+  addPaste:()=>{const p=parseText(db.draft.paste||'');if(!p.ok.length)return;addWords(p.ok);db.draft.paste=p.bad.join('\n');ui.err='';save();render()},
+  rm:v=>{ui.undo={i:+v,w:db.draft.words.splice(+v,1)[0]};save();render()},
+  undo:()=>{db.draft.words.splice(ui.undo.i,0,ui.undo.w);ui.undo=null;save();render()},
+  publish:async()=>{
+    if(busy)return;
+    const d=db.draft, words=d.words.map(w=>({en:w.en.trim(),ko:w.ko.trim()}));
+    const keys=words.map(w=>norm(w.en));
+    ui.err=!d.name.trim()||!d.date||!d.time?'시험 이름·날짜·시간 필수':words.length<4?'단어 4개 이상 필요':words.some(w=>!mainEn(w)||!w.ko)?'빈 칸 있음':new Set(keys).size!==keys.length?'중복 단어 있음':(d.paste||'').trim()?'일괄 입력에 남은 내용 있음':'';
+    if(ui.err)return render();
+    const t={id:d.id||'t'+Date.now(),name:d.name.trim(),date:d.date,time:d.time,words};
+    const old=testById(t.id);
+    if(old&&JSON.stringify(old.words)!==JSON.stringify(words)){
+      if((db.runs[t.id]||{}).plan&&!ui.confirmReset){ui.confirmReset=true;ui.err='풀이 기록이 삭제됨 · 한 번 더 누르면 저장';return render()}
+    }
+    const changed=old&&JSON.stringify(old.words)!==JSON.stringify(words);
+    if(remote){busy=true;gen++;try{await putTest(t);if(changed)await asMaker('/rest/v1/runs?test_id=eq.'+encodeURIComponent(t.id),{method:'DELETE'})}catch(e){busy=false;return fail(e)}busy=false}
+    if(changed){delete db.runs[t.id];delete db.synced[t.id]}
+    db.tests=db.tests.filter(x=>x.id!==t.id).concat(t);db.draft=null;save();go('maker');
+  }
+};
+
+function fail(e){
+  if(e.status===401||e.status===403){db.session=null;authed=false;store();return go('login',{err:'다시 인증 필요'})}
+  ui.err='서버 저장 실패';render();if(view==='maker')alertLine(ui.err);
+}
+const alertLine=m=>app.insertAdjacentHTML('afterbegin',`<div class="note w" role="alert">${m}</div>`);
+async function hash(s,salt){
+  const data=new TextEncoder().encode(salt+s);
+  if(window.crypto&&crypto.subtle)return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>pad(b.toString(16))).join('');
+  let h=5381;data.forEach(b=>h=(h*33^b)>>>0);return 'f'+h;
+}
+app.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el&&actions[el.dataset.a])actions[el.dataset.a](el.dataset.v,el)});
+app.addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target.dataset.f;
+  if(f==='spell'){const v=$('#spell').value;if(!v.trim())return;const r=ui.practice||db.runs[ui.id],w=testById(ui.id).words[r.plan[r.i].w];answer(w.en.split('/').map(norm).includes(norm(v)),{value:v})}
+  if(f==='quick'){const en=$('#qen').value.trim(),ko=$('#qko').value.trim();if(!en)return $('#qen').focus();if(!ko)return $('#qko').focus();addWords([{en,ko}]);render();$('#qen').focus()}
+  if(f==='login'){
+    const c=$('#code').value;
+    if(remote){
+      if(busy)return;busy=true;
+      try{
+        const d=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:SB.email,password:c}});
+        if(await request('/rest/v1/rpc/is_maker',{method:'POST',body:{},token:d.access_token})!==true){ui.err='출제자 미등록 계정';busy=false;return render()}
+        db.session=toSession(d);store();authed=true;busy=false;return go('maker');
+      }catch(x){busy=false;ui.err=x.status===400?'인증 코드 오류':x.status===429?'잠시 후 다시 시도':'서버 연결 안 됨';return render()}
+    }
+    if(!db.code){if(c!==$('#code2').value){ui.err='코드 불일치';return render()}const salt=String(Math.random());db.code={salt,h:await hash(c,salt)};save()}
+    else if(await hash(c,db.code.salt)!==db.code.h){ui.err='인증 코드 오류';return render()}
+    authed=true;go('maker');
+  }
+});
+app.addEventListener('input',e=>{
+  if(view!=='editor')return;const el=e.target;
+  if(el.dataset.d)db.draft[el.dataset.d]=el.value;
+  else if(el.dataset.w)db.draft.words[el.closest('.word').dataset.i][el.dataset.w]=el.value;
+  else return;
+  ui.confirmReset=false;save();checks();
+});
+app.addEventListener('change',async e=>{
+  if(e.target.id!=='file'||!e.target.files[0])return;
+  const buf=await e.target.files[0].arrayBuffer();
+  let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(x){text=new TextDecoder('euc-kr').decode(buf)}
+  if(e.target.files[0].name.toLowerCase().endsWith('.csv'))text=text.split(/\r?\n/).map(l=>(l.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)||[]).map(c=>c.replace(/,$/,'').replace(/^"|"$/g,'').replace(/""/g,'"')).filter(Boolean).join('\t')).join('\n');
+  db.draft.paste=[db.draft.paste,text.trim()].filter(Boolean).join('\n');save();render();
+});
+render();
+if(remote){sync();addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})}
+})();
+</script>
+</body>
+</html>
