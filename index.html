@@ -37,23 +37,40 @@ label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--sub)
 .dots{display:flex;justify-content:center}.dots button{width:44px;height:36px;border:0;background:none}.dots i{display:inline-block;width:8px;height:8px;border-radius:4px;background:#C3C9D5}.dots .on i{width:24px;background:var(--blue)}
 .flash{min-height:320px;border:0;border-radius:24px;background:var(--soft);padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow-wrap:anywhere}.flash.back{background:var(--blue);color:#fff}.flash strong{font-size:36px}
 .big{font-size:52px;font-weight:800;color:var(--blue);text-align:center}.h2{font-size:14px;font-weight:700;margin-top:4px}
+/* 포인트 */
+.pt{display:flex;justify-content:space-between;align-items:center;min-height:56px;flex-shrink:0;border:1.5px solid #F2B01E;background:#FFF8E6;border-radius:16px;padding:0 16px;font-weight:700}.pt span{display:flex;align-items:center;gap:10px}.pt b{font-size:19px}
+.pt i,.earn i{font-style:normal;font-weight:900;color:#fff;background:#F2B01E;border-radius:50%;display:flex;align-items:center;justify-content:center;width:30px;height:30px}
+.earn{display:flex;gap:14px;align-items:center;border:2px solid #F2B01E;background:#FFF8E6;border-radius:18px;padding:16px}.earn i{width:46px;height:46px;font-size:22px}.earn b{display:block;font-size:20px}.earn small{color:#8A6100}
+.hero .big.gold{color:#fff;text-align:left}.hero .bar.gold i{background:#F2B01E}
+.sm{min-height:44px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-weight:700;font-size:13px;padding:0 14px}.sm:disabled{background:var(--line);color:var(--sub)}
+.reward{display:grid;grid-template-columns:1fr 84px 44px;gap:6px}.reward button{border:0;background:none;font-size:20px;color:#6B7280}
+/* 채점 표시 */
+.mw{display:inline-block;position:relative}.mk{position:absolute;pointer-events:none;overflow:visible}
+.mk path{fill:none;stroke:#E5342B;stroke-linecap:round;stroke-linejoin:round}
+.mk.draw path{stroke-dasharray:1 2;animation:draw .5s ease-out both}
+@keyframes draw{0%{stroke-dashoffset:1;visibility:hidden}1%{visibility:visible}100%{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.mk.draw path{animation:none}}
+.marks .item{padding-left:28px}.marks .item b{font-size:16px}
 </style>
 </head>
 <body>
 <main id="app"></main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="pencil" x="-30%" y="-30%" width="160%" height="160%">
+<feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" result="d"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 2" result="g"/><feComposite in="d" in2="g" operator="in"/></filter></svg>
 <script>
 (()=>{
 'use strict';
 /* ===== Supabase 설정: 세 칸을 채우면 서버 저장, 비워두면 이 기기에만 저장 ===== */
 const SB={
-  url:'https://mntdltwqmbwzqgvteobc.supabase.co',    // Project URL  예) https://abcd1234.supabase.co
-  key:'sb_publishable_IxZ4pfaTPvXjEBJMADCSBg__bAqQlgA',    // Publishable key (sb_publishable_...)  ※ secret key 금지
-  email:'edwardx090@naver.com'   // 출제자 계정 이메일
+  url:'',    // Project URL  예) https://abcd1234.supabase.co
+  key:'',    // Publishable key (sb_publishable_...)  ※ secret key 금지
+  email:''   // 출제자 계정 이메일
 };
 const remote=!!(SB.url&&SB.key&&SB.email);
 const KEY=remote?'today-words-v1-sb':'today-words-v1', $=s=>document.querySelector(s), app=$('#app');
 let storageOk=true;
-const blank=()=>({tests:[],runs:{},draft:null,code:null,session:null,synced:{}});
+const blank=()=>({tests:[],runs:{},draft:null,code:null,session:null,synced:{},config:null,points:[],orders:[]});
 let db=blank();
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.tests))db=Object.assign(blank(),v)}catch(e){storageOk=false}
 Object.values(db.runs).forEach(r=>(r.plan||[]).forEach(q=>{if(q.type===3)q.type=2}));
@@ -88,6 +105,24 @@ const asMaker=async(path,o)=>{if(!await token()){const e=new Error('auth');e.sta
 const putTest=t=>asMaker('/rest/v1/tests?on_conflict=id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
   body:{id:t.id,name:t.name,date:t.date,time:t.time,words:t.words,publish_at:new Date(t.date+'T'+t.time).toISOString()}});
 
+/* ---------- 포인트 · 교환권 ---------- */
+const DEFAULT_CFG={rate:80,point:10,rewards:[{id:'r1',name:'☕ 커피쿠폰',cost:50},{id:'r2',name:'🛵 배민 1만원',cost:100},{id:'r3',name:'🍨 베라 파인트',cost:200}]};
+const cfg=()=>db.config||DEFAULT_CFG;
+const balance=()=>db.points.reduce((a,p)=>a+p.amount,0)-db.orders.reduce((a,o)=>a+o.cost,0);
+const eligible=r=>r.done&&!r.late&&r.score*100>=r.total*cfg().rate;
+const dayOf=iso=>md(ymd(new Date(iso)));
+const orderList=()=>[...db.orders].sort((a,b)=>b.created_at.localeCompare(a.created_at));
+let rev=0;
+async function loadRewards(){
+  const mine=rev;
+  const [c,p,o]=await Promise.all([api('/rest/v1/settings?id=eq.1&select=rate,point,rewards'),api('/rest/v1/points?select=test_id,name,amount,created_at'),api('/rest/v1/orders?select=id,reward_id,name,cost,created_at,sent_at')]);
+  if(mine!==rev)return false;
+  const old=JSON.stringify([db.config,db.points,db.orders]);
+  db.config=c[0]?{rate:c[0].rate,point:c[0].point,rewards:c[0].rewards.map(x=>({id:x.id,name:x.name,cost:x.cost}))}:null;db.points=p;db.orders=o;
+  return old!==JSON.stringify([db.config,db.points,db.orders]);
+}
+const REWARD_VIEWS=['home','maker','shop','rewards','result'];
+
 // 내려받아 합친 뒤, 바뀐 풀이 기록을 올림
 let syncing=false, again=false, gen=0; // gen: 출제/삭제 중 받은 옛 목록은 버림
 async function sync(){
@@ -118,7 +153,9 @@ async function sync(){
       try{await api('/rest/v1/runs?on_conflict=test_id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:{test_id:id,data:JSON.parse(now),updated_at:new Date().toISOString()}});db.synced[id]=now}
       catch(e){if(![401,403,409].includes(e.status))throw e}
     }
+    let rewarded=false;try{rewarded=await loadRewards()}catch(e){}
     netErr=false;store();
+    if(rewarded&&REWARD_VIEWS.includes(view))render();
     if(safe&&['cover','home','maker'].includes(view)&&(before||old!==JSON.stringify([db.tests,db.runs])))render();
   }catch(e){netErr=true;if(!before&&['home','maker'].includes(view))render()}
   finally{syncing=false;if(again){again=false;sync()}}
@@ -194,6 +231,7 @@ home(){
   const rows=list.filter(x=>f==='all'||(f==='done')===!!(db.runs[x.id]||{}).done).map(x=>{const s=status(x);return `<button class="item" data-a="open" data-v="${x.id}"><span><b>${esc(x.name)}</b><small>${md(x.date)} · ${x.words.length}단어</small></span><b class="${s.k==='miss'||s.k==='late'?'warn':''}">${s.text}</b></button>`}).join('');
   const r=t&&db.runs[t.id];
   return head('내 학습','cover','표지로')+
+  `<button class="pt" data-a="go" data-v="shop"><span><i>P</i><b>${balance()}P</b></span><span>교환소 ›</span></button>`+
   (t?`<div class="hero"><small>${md(t.date)} · ${t.date<today()?'마감 지남':'자정 마감'}</small><b style="font-size:20px">${esc(t.name)} · ${t.words.length}단어</b><small>${status(t).text}</small>
     <div class="row"><button class="btn line" data-a="study" data-v="${t.id}">학습</button><button class="btn" data-a="open" data-v="${t.id}">${r&&r.plan&&r.i>0?'이어서 풀기':'시험'}</button></div></div>`
   :`<div class="note">${list.length?'모든 시험 완료':'등록된 시험 없음'}</div>`)+
@@ -230,7 +268,7 @@ test(){
   const a=ui.answered;
   return head(ui.practice?'틀린 단어 연습':t.name+' 시험','home',ui.practice?'그만하기':'저장하고 나가기')+
   `<div class="bar"><i style="width:${r.i/r.plan.length*100}%"></i></div><div class="top"><span class="chips"><span style="background:var(--ink);color:#fff">${names[q.type]}</span></span><small>${n} / ${r.plan.length}</small></div>
-  <div class="panel"><div class="q">${esc(text)}</div></div>`+
+  <div class="panel"><div class="q"><span class="mw" ${a?`data-mark="${a.ok?'o':'v'}"`:''}>${esc(text)}</span></div></div>`+
   (q.type===0?`<form data-f="spell" style="display:flex;flex-direction:column;gap:12px"><input id="spell" aria-label="영어 단어 입력" value="${esc(a?a.value:'')}" ${a?'disabled':''} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="text-align:center;font-size:22px">${a?'':'<button class="btn">확인</button>'}</form>`
   :labels.map((l,i)=>`<button class="opt ${a&&i===ans?'on':a&&i===a.pick?'bad':''}" data-a="pick" data-v="${i}" data-ans="${ans}"><span>${esc(l)}</span><b>${a&&i===ans?'O':''}</b></button>`).join(''))+
   (a?`<div class="note ${a.ok?'':'w'}" role="status">${a.ok?'정답':q.type===0?'오답 · '+esc(w.en):'오답'}</div><button class="btn dark end" data-a="next">다음</button>`:'');
@@ -250,7 +288,26 @@ match(){
 result(){
   const t=testById(ui.id), r=ui.practice||db.runs[ui.id];
   return head(ui.practice?'연습 결과':'시험 결과','home','홈으로')+`<div class="panel"><small>${esc(t.name)}${r.late?' · 지각 완료':''}</small><div class="big">${r.score} / ${r.total}</div></div>
-  <div class="h2">틀린 단어 ${r.wrong.length}개</div>${r.wrong.length?`<div class="card">${r.wrong.map(i=>`<div class="item"><b>${esc(mainEn(t.words[i]))}</b><span>${esc(t.words[i].ko)}</span></div>`).join('')}</div><button class="btn end" data-a="practice">틀린 단어 다시 풀기</button>`:'<div class="note">오답 없음</div>'}<button class="btn line ${r.wrong.length?'':'end'}" data-a="go" data-v="home">홈</button>`;
+  ${ui.practice?'':earned(t,r)}<div class="h2">틀린 단어 ${r.wrong.length}개</div><div class="card marks">${r.plan.map(q=>q.w).sort((x,y)=>x-y).map(i=>{const bad=r.wrong.includes(i);return `<div class="item"><b class="mw" data-mark="${bad?'v':'o'}" aria-label="${esc(mainEn(t.words[i]))} ${bad?'오답':'정답'}">${esc(mainEn(t.words[i]))}</b><span>${esc(t.words[i].ko)}</span></div>`}).join('')}</div>${r.wrong.length?'<button class="btn end" data-a="practice">틀린 단어 다시 풀기</button>':''}<button class="btn line ${r.wrong.length?'':'end'}" data-a="go" data-v="home">홈</button>`;
+},
+shop(){
+  const c=cfg(), have=balance(), tab=ui.tab||'list', list=orderList(), wait=list.filter(o=>!o.sent_at).length;
+  const next=[...c.rewards].sort((a,b)=>a.cost-b.cost).find(x=>x.cost>have);
+  return head('교환소','home','닫기')+
+  `<div class="hero"><small>보유 포인트</small><div class="big gold">${have}P</div>${next?`<div class="bar gold"><i style="width:${Math.max(0,have/next.cost*100)}%"></i></div><small>${esc(next.name)}까지 ${next.cost-have}P</small>`:''}<small>정답률 ${c.rate}% 이상 · +${c.point}P</small></div>
+  <div class="tabs">${[['list','교환권'],['mine','내 교환 내역'+(wait?' '+wait:'')]].map(([k,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-v="${k}">${l}</button>`).join('')}</div>
+  ${ui.err?`<div class="note w" role="alert">${ui.err}</div>`:''}`+
+  (tab==='list'?`<div class="card">${c.rewards.map(x=>{const lack=x.cost-have;return `<div class="item"><span><b>${esc(x.name)}</b><small>${x.cost}P</small></span><button class="sm" data-a="buy" data-v="${esc(x.id)}" ${lack>0?'disabled':''}>${lack>0?lack+'P 부족':ui.buy===x.id?'한 번 더':'교환'}</button></div>`}).join('')}</div>`
+  :list.length?`<div class="card">${list.map(o=>`<div class="item"><span><b>${esc(o.name)}</b><small>${dayOf(o.created_at)} 신청 · ${o.cost}P</small></span><b class="${o.sent_at?'':'warn'}">${o.sent_at?dayOf(o.sent_at)+' 발송 완료':'발송 대기'}</b></div>`).join('')}</div>`:'<div class="note">교환 내역 없음</div>');
+},
+rewards(){
+  const c=ui.cfg||(ui.cfg=JSON.parse(JSON.stringify(cfg()))), list=orderList(), wait=list.filter(o=>!o.sent_at), sent=list.filter(o=>o.sent_at);
+  return head('보상 관리','maker','뒤로')+
+  `${ui.err?`<div class="note w" role="alert">${ui.err}</div>`:''}<div class="h2">발송 요청 ${wait.length}건</div>${wait.length?`<div class="card">${wait.map(o=>`<div class="item"><span><b>${esc(o.name)}</b><small>${dayOf(o.created_at)} 신청 · ${o.cost}P</small></span><span><button class="sm" data-a="sent" data-v="${o.id}">${ui.sent===String(o.id)?'한 번 더':'발송 완료'}</button> <button class="link warn" data-a="cancel" data-v="${o.id}">${ui.cancel===String(o.id)?'정말 취소':'취소'}</button></span></div>`).join('')}</div>`:'<div class="note">요청 없음</div>'}
+  <div class="h2">적립 기준</div><div class="row"><label>정답률 (% 이상)<input type="number" inputmode="numeric" data-c="rate" value="${esc(c.rate)}"></label><label>지급 (P)<input type="number" inputmode="numeric" data-c="point" value="${esc(c.point)}"></label></div>
+  <div class="h2">교환권</div>${c.rewards.map((x,i)=>`<div class="reward" data-i="${i}"><input data-c="name" aria-label="${i+1}번 교환권 이름" value="${esc(x.name)}"><input type="number" inputmode="numeric" data-c="cost" aria-label="${i+1}번 필요 포인트" value="${esc(x.cost)}"><button data-a="rmReward" data-v="${i}" aria-label="${i+1}번 삭제">×</button></div>`).join('')}
+  <button class="btn line" data-a="addReward">+ 교환권 추가</button><button class="btn" data-a="saveCfg">${ui.saved?'저장됨':'저장'}</button>
+  ${sent.length?`<div class="h2">발송 완료</div><div class="card">${sent.map(o=>`<div class="item"><b>${esc(o.name)}</b><span>${dayOf(o.sent_at)}</span></div>`).join('')}</div>`:''}`;
 },
 login(){
   const first=!remote&&!db.code;
@@ -266,7 +323,7 @@ maker(){
   const s=cur&&status(cur);
   return head('출제자 홈','cover','표지로')+
   (cur?`<div class="hero"><small>최근 공개 · ${md(cur.date)}</small><b style="font-size:20px">${esc(cur.name)}</b><small>${s.text}</small></div>`:'')+
-  `<button class="btn" data-a="new">+ 새 시험</button>${db.draft?'<button class="btn line" data-a="resume">임시저장 불러오기</button>':''}
+  `<button class="btn" data-a="new">+ 새 시험</button><button class="btn line" data-a="go" data-v="rewards">보상 관리${db.orders.some(o=>!o.sent_at)?` · 발송 요청 ${db.orders.filter(o=>!o.sent_at).length}`:''}</button>${db.draft?'<button class="btn line" data-a="resume">임시저장 불러오기</button>':''}
   <div class="h2">시험 목록</div>${all.length?`<div class="card">${all.map(t=>{const open=isOpen(t),s=status(t);return `<div class="item"><span><b>${esc(t.name)}</b><small>${md(t.date)} ${t.time} · ${t.words.length}단어</small><small class="${s.k==='miss'||s.k==='late'?'warn':''}">${open?s.text:'예약됨'}</small></span><span><button class="link" data-a="edit" data-v="${t.id}">수정</button> <button class="link warn" data-a="del" data-v="${t.id}">${ui.del===t.id?'정말 삭제':'삭제'}</button></span></div>`}).join('')}</div>`:'<div class="note">등록된 시험 없음</div><button class="btn line" data-a="sample">예시 추가</button>'}
   ${remote?'<button class="link end" data-a="logout">로그아웃</button>':''}
   ${top.length?`<div class="h2">자주 틀린 단어</div><div class="chips">${top.map(([w,n])=>`<span>${esc(w)} · ${n}회</span>`).join('')}</div>`:''}`;
@@ -300,13 +357,30 @@ function checks(){
   $('#preview').textContent=`인식 ${p.ok.length}개`+(p.bad.length?` · 확인 필요 ${p.bad.length}줄: ${p.bad.slice(0,3).join(' / ')}`:'');
 }
 let last='';
+/* ---------- 색연필 채점 표시 (O: 단어 둘레, V: 왼쪽 위) ---------- */
+const O_PATH=[[62,9],[30,2,5,25,6,52],[7,80,32,95,55,93],[82,91,97,70,94,45],[91,20,72,6,44,13]];
+const V_PATH=[[14,44],[24,56,32,74,38,90],[52,56,70,28,94,8]];
+function marks(){
+  const fresh=!ui.marked;
+  app.querySelectorAll('[data-mark]').forEach((el,n)=>{
+    const o=el.dataset.mark==='o', small=!!el.closest('.marks'), tw=el.offsetWidth, th=el.offsetHeight;
+    const w=o?tw+(small?36:Math.min(66,app.clientWidth-40-tw)):(small?34:96);
+    const h=o?(small?44:th+(th>60?60:90)):(small?32:90);
+    let x=o?(tw-w)/2:(small?-5:4)-w/2;
+    const y=o?(th-h)/2:th/2-(small?11:34)-h/2;
+    if(!o&&!small)x=Math.max(x,-el.offsetLeft+4);
+    const d=(o?O_PATH:V_PATH).map((p,i)=>(i?'C':'M')+p.map((v,j)=>(v*(j%2?h:w)/100).toFixed(1)).join(' ')).join('');
+    el.insertAdjacentHTML('beforeend',`<svg class="mk ${fresh?'draw':''}" aria-hidden="true" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="left:${x}px;top:${y}px;transform:rotate(-5deg)"><g filter="url(#pencil)"><path d="${d}" pathLength="1" stroke-width="${small?(o?4:5):(o?6:7)}" style="animation-delay:${small?(.2+n*.12).toFixed(2):.05}s${small?';animation-duration:.3s':''}"/></g></svg>`);
+    ui.marked=true;
+  });
+}
 function render(){
   const y=window.scrollY;
-  app.innerHTML=(storageOk?'':'<div class="note w">저장 불가 · 창을 닫으면 삭제됨</div>')+(netErr&&['home','maker'].includes(view)?'<div class="note w">서버 연결 안 됨</div>':'')+screens[view]();
-  checks();
+  app.innerHTML=(storageOk?'':'<div class="note w">저장 불가 · 창을 닫으면 삭제됨</div>')+(netErr&&['home','maker','shop','rewards'].includes(view)?'<div class="note w">서버 연결 안 됨</div>':'')+screens[view]();
+  checks();marks();
   window.scrollTo(0,last===view?y:0);last=view;
 }
-const go=(v,extra)=>{view=v;ui=Object.assign({},extra);render();if(['cover','home','maker'].includes(v))sync()};
+const go=(v,extra)=>{view=v;ui=Object.assign({},extra);render();if(['cover','home','maker','shop','rewards'].includes(v))sync()};
 
 const nextDraft=()=>{const l=[...db.tests].sort((a,b)=>a.date.localeCompare(b.date)).pop();const date=l&&l.date>=today()?addDays(l.date,1):today();return{id:null,name:'Day '+(db.tests.length+1),date,time:'08:00',words:[],paste:''}};
 function addWords(list){const d=db.draft;d.words.push(...list.map(w=>({en:w.en,ko:w.ko})));save()}
@@ -317,17 +391,59 @@ function startTest(id){
   if(r.i>=r.plan.length)return finish(id,r);
   go('test',{id});
 }
-function finish(id,r){const t=testById(id);r.done=true;r.day=today();r.late=today()>t.date;save();go('between',{id})}
+function finish(id,r){const t=testById(id);r.done=true;r.day=today();r.late=today()>t.date;if(!remote&&eligible(r)&&!db.points.some(p=>p.test_id===id))db.points.push({test_id:id,name:t.name,amount:cfg().point,created_at:new Date().toISOString()});save();go('between',{id})}
 function answer(ok,extra){
   if(ui.answered)return;
   const r=ui.practice||db.runs[ui.id], q=r.plan[r.i];
   if(ok)r.score++;else r.wrong.push(q.w);
-  r.i++;ui.answered=Object.assign({ok},extra);
+  r.i++;ui.answered=Object.assign({ok},extra);ui.marked=false;
   if(!ui.practice)save();render();
 }
 function matchPage(m){const page=m.order.slice(m.page*8,m.page*8+8);Object.assign(m,{L:[],R:[],sel:null,wrong:null,right:shuffle(page)});if(page.length>1&&m.right.every((v,i)=>v===page[i]))m.right.push(m.right.shift())}
 
+function earned(t,r){
+  const p=db.points.find(x=>x.test_id===t.id);
+  let box='';
+  if(p)box=`<div class="earn"><i>P</i><div><b>+${p.amount}P 적립</b><small>보유 ${balance()}P</small></div></div>`;
+  else if(eligible(r))box=remote&&db.synced[t.id]!==JSON.stringify(r)?'<div class="note">포인트 적립 대기 · 서버 연결 필요</div>':'';
+  else box=`<div class="note">${r.late?'지각 완료 · 적립 제외':cfg().rate+'% 미만 · 적립 없음'}</div>`;
+  return box+'<button class="btn dark" data-a="go" data-v="shop">교환소</button>';
+}
+// 서버 저장(원격) 또는 기기 저장(로컬) 후 화면 갱신
+async function change(online,offline,errText){
+  if(busy)return;
+  if(remote){busy=true;rev++;try{await online();rev++;await loadRewards()}catch(e){busy=false;if(view==='rewards'&&(e.status===401||e.status===403))return fail(e);ui.err=errText(e);return render()}busy=false}
+  else offline();
+  store();ui.err='';render();
+}
+const orderPath=id=>'/rest/v1/orders?id=eq.'+encodeURIComponent(id);
 const actions={
+  buy:async v=>{
+    if(ui.buy!==v){ui.buy=v;ui.err='';return render()}
+    const x=cfg().rewards.find(x=>x.id===v);ui.buy=null;if(!x||balance()<x.cost)return render();
+    await change(()=>api('/rest/v1/rpc/exchange',{method:'POST',body:{p_reward:v}}),
+      ()=>{db.orders.push({id:Date.now(),reward_id:x.id,name:x.name,cost:x.cost,created_at:new Date().toISOString(),sent_at:null});ui.tab='mine'},
+      e=>e.status===400?'교환 불가 · 포인트 확인':'서버 연결 안 됨');
+    if(!ui.err&&view==='shop'){ui.tab='mine';render()}
+  },
+  sent:async v=>{
+    if(ui.sent!==v){ui.sent=v;ui.cancel=null;return render()}ui.sent=null;
+    const at=new Date().toISOString();
+    await change(()=>asMaker(orderPath(v),{method:'PATCH',prefer:'return=minimal',body:{sent_at:at}}),()=>{const o=db.orders.find(o=>String(o.id)===v);if(o)o.sent_at=at},()=>'서버 저장 실패');
+  },
+  cancel:async v=>{
+    if(ui.cancel!==v){ui.cancel=v;ui.sent=null;return render()}ui.cancel=null;
+    await change(()=>asMaker(orderPath(v),{method:'DELETE'}),()=>{db.orders=db.orders.filter(o=>String(o.id)!==v)},()=>'서버 저장 실패');
+  },
+  addReward:()=>{ui.cfg.rewards.push({id:'r'+Date.now(),name:'',cost:''});ui.saved=false;render()},
+  rmReward:v=>{ui.cfg.rewards.splice(+v,1);ui.saved=false;render()},
+  saveCfg:async()=>{
+    const c={rate:+ui.cfg.rate,point:+ui.cfg.point,rewards:ui.cfg.rewards.map(x=>({id:x.id,name:String(x.name).trim(),cost:+x.cost}))};
+    const int=(n,max)=>Number.isInteger(n)&&n>=1&&n<=max;
+    if(!int(c.rate,100)||!int(c.point,10000)||c.rewards.some(x=>!x.name||!int(x.cost,1000000))){ui.err='입력값 확인';return render()}
+    await change(()=>asMaker('/rest/v1/settings?id=eq.1',{method:'PATCH',prefer:'return=minimal',body:c}),()=>{db.config=c},()=>'서버 저장 실패');
+    if(!ui.err&&view==='rewards'){ui.saved=true;render()}
+  },
   go:v=>go(v,view==='between'&&v==='result'?{id:ui.id,practice:ui.practice}:{}),
   slide:v=>{ui.slide=+v;render()},
   maker:()=>go(authed?'maker':'login'),
@@ -355,7 +471,7 @@ const actions={
   del:async v=>{if(ui.del!==v){ui.del=v;return render()}if(busy)return;
     if(remote){busy=true;gen++;try{await asMaker('/rest/v1/tests?id=eq.'+encodeURIComponent(v),{method:'DELETE'})}catch(e){busy=false;return fail(e)}busy=false}
     db.tests=db.tests.filter(t=>t.id!==v);delete db.runs[v];delete db.synced[v];ui.del=null;save();render()},
-  logout:()=>{db.session=null;authed=false;db.tests=[];db.runs={};db.synced={};store();go('cover')},
+  logout:()=>{db.session=null;authed=false;db.tests=[];db.runs={};db.synced={};db.config=null;db.points=[];db.orders=[];store();go('cover')},
   sample:async()=>{const text='achieve, 달성하다\nmaintain, 유지하다\nrequire, 요구하다\nexpand, 확장하다\nreduce, 줄이다\nprovide, 제공하다\ninspect, 검사하다\napprove, 승인하다\nimprove, 개선하다\nconfirm, 확인하다';const t=({id:'t'+Date.now(),name:'예시 Day 1',date:today(),time:'00:00',words:parseText(text).ok});if(remote){gen++;try{await putTest(t)}catch(e){return fail(e)}}db.tests.push(t);save();render()},
   addPaste:()=>{const p=parseText(db.draft.paste||'');if(!p.ok.length)return;addWords(p.ok);db.draft.paste=p.bad.join('\n');ui.err='';save();render()},
   rm:v=>{ui.undo={i:+v,w:db.draft.words.splice(+v,1)[0]};save();render()},
@@ -407,6 +523,11 @@ app.addEventListener('submit',async e=>{
     else if(await hash(c,db.code.salt)!==db.code.h){ui.err='인증 코드 오류';return render()}
     authed=true;go('maker');
   }
+});
+app.addEventListener('input',e=>{
+  if(view!=='rewards'||!e.target.dataset.c)return;
+  const el=e.target,row=el.closest('.reward');(row?ui.cfg.rewards[row.dataset.i]:ui.cfg)[el.dataset.c]=el.value;
+  if(ui.saved){ui.saved=false;app.querySelector('[data-a=saveCfg]').textContent='저장'}
 });
 app.addEventListener('input',e=>{
   if(view!=='editor')return;const el=e.target;
