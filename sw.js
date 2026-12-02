@@ -1,6 +1,6 @@
 // 오늘의 단어장 · 오프라인 실행
 // 인터넷이 되면 항상 새 파일, 안 되면 저장해 둔 파일
-const CACHE = 'vocab-v2';
+const CACHE = 'vocab-v5';
 const FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
