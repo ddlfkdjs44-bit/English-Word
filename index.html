@@ -76,14 +76,14 @@ label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--sub)
 <script>
 (()=>{
 'use strict';
-/* ===== Supabase 설정: 세 칸을 채우면 서버 저장, 비워두면 이 기기에만 저장 ===== */
-const SB={
-  url:'',    // Project URL  예) https://abcd1234.supabase.co
-  key:'',    // Publishable key (sb_publishable_...)  ※ secret key 금지
-  email:''   // 출제자 계정 이메일
+/* ===== Firebase 설정: 세 칸을 채우면 서버 저장, 비워두면 이 기기에만 저장 ===== */
+const FB={
+  apiKey:'AIzaSyBCeZBKOVAlzi5H3sXp_YY3rbgKyfS9dsI',   // 웹 API 키  예) AIzaSy...
+  project:'english-word-d02f5',  // 프로젝트 ID  예) my-words-1234
+  email:'edwardx090@naver.com'     // 출제자 계정 이메일
 };
-const remote=!!(SB.url&&SB.key&&SB.email);
-// 출제자 인증 코드(해시). Supabase 연동 시에는 출제자 계정 비밀번호가 인증 코드
+const remote=!!(FB.apiKey&&FB.project&&FB.email);
+// 출제자 인증 코드(해시). Firebase 연동 시에는 출제자 계정 비밀번호가 인증 코드
 const CODE_SALT='today-words:', CODE_HASH=['5c9b9210d079bb2fc7d32d48841ff96bd143223040894dcdf7c69b3ace9c0a52','f3250890571'];
 const KEY=remote?'today-words-v1-sb':'today-words-v1', $=s=>document.querySelector(s), app=$('#app');
 let storageOk=true;
@@ -96,31 +96,48 @@ let pushTimer=null, netErr=false, busy=false;
 const save=()=>{store();if(remote){clearTimeout(pushTimer);pushTimer=setTimeout(sync,700)}};
 const sig=words=>{let h=5381;for(const c of JSON.stringify(words.map(w=>[w.en,w.ko])))h=(h*33^c.charCodeAt(0))>>>0;return h};
 
-/* ---------- Supabase ---------- */
-async function request(path,{method='GET',body,prefer,token}={}){
-  const headers={apikey:SB.key,'Content-Type':'application/json'};
+/* ---------- Firebase (REST) ---------- */
+async function request(url,{method='GET',body,token,form}={}){
+  const headers={};
+  if(body)headers['Content-Type']='application/json';
+  if(form)headers['Content-Type']='application/x-www-form-urlencoded';
   if(token)headers.Authorization='Bearer '+token;
-  if(prefer)headers.Prefer=prefer;
-  const res=await fetch(SB.url.replace(/\/+$/,'')+path,{method,headers,body:body&&JSON.stringify(body)});
-  if(!res.ok){const e=new Error('HTTP '+res.status);e.status=res.status;throw e}
+  const res=await fetch(url,{method,headers,body:form||(body&&JSON.stringify(body))});
+  if(!res.ok){
+    const e=new Error('HTTP '+res.status);e.status=res.status;
+    try{const j=await res.json();if(/TOO_MANY/.test((j.error&&j.error.message)||''))e.status=429}catch(x){}
+    throw e;
+  }
   const text=await res.text();return text?JSON.parse(text):null;
 }
-const toSession=d=>({access:d.access_token,refresh:d.refresh_token,until:Date.now()+d.expires_in*1000});
+const toSession=d=>({access:d.idToken||d.id_token,refresh:d.refreshToken||d.refresh_token,until:Date.now()+(+d.expiresIn||+d.expires_in)*1000});
 let refreshing=null;
 async function token(){
   if(!db.session)return null;
   if(db.session.until-60000>Date.now())return db.session.access;
-  refreshing=refreshing||request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:db.session.refresh}})
+  refreshing=refreshing||request('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(FB.apiKey),{method:'POST',form:'grant_type=refresh_token&refresh_token='+encodeURIComponent(db.session.refresh)})
     .then(d=>{db.session=toSession(d);store()})
     .catch(e=>{if(e.status>=400&&e.status<500&&e.status!==429){db.session=null;authed=false;store()}else throw e})
     .finally(()=>{refreshing=null});
   await refreshing;
   return db.session&&db.session.access;
 }
-const api=async(path,o={})=>request(path,Object.assign({token:await token()},o));
-const asMaker=async(path,o)=>{if(!await token()){const e=new Error('auth');e.status=401;throw e}return api(path,o)};
-const putTest=t=>asMaker('/rest/v1/tests?on_conflict=id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
-  body:{id:t.id,name:t.name,date:t.date,time:t.time,words:t.words,publish_at:new Date(t.date+'T'+t.time).toISOString()}});
+// 문서 하나에 JSON 문자열(j) 하나만 저장
+const FS=()=>'https://firestore.googleapis.com/v1/projects/'+encodeURIComponent(FB.project)+'/databases/(default)/documents';
+const fsDoc=(c,id)=>FS()+'/'+c+'/'+encodeURIComponent(id);
+async function fsList(c){
+  const tk=await token(),out=[];let pt='';
+  do{
+    const r=await request(FS()+'/'+c+'?pageSize=300'+(pt?'&pageToken='+encodeURIComponent(pt):''),{token:tk});
+    for(const d of (r&&r.documents)||[])out.push({id:decodeURIComponent(d.name.split('/').pop()),v:JSON.parse(d.fields.j.stringValue)});
+    pt=r&&r.nextPageToken;
+  }while(pt);
+  return out;
+}
+const fsPut=async(c,id,v,once,tk)=>request(fsDoc(c,id)+'?updateMask.fieldPaths=j'+(once?'&currentDocument.exists=false':''),{method:'PATCH',token:tk===undefined?await token():tk,body:{fields:{j:{stringValue:JSON.stringify(v)}}}});
+const fsDel=async(c,id,tk)=>request(fsDoc(c,id),{method:'DELETE',token:tk});
+const asMaker=async f=>{const t=await token();if(!t){const e=new Error('auth');e.status=401;throw e}return f(t)};
+const putTest=t=>asMaker(k=>fsPut('tests',t.id,{id:t.id,name:t.name,date:t.date,time:t.time,words:t.words},false,k));
 
 /* ---------- 포인트 · 교환권 ---------- */
 const DEFAULT_CFG={rate:80,point:10,rewards:[{id:'r1',name:'☕ 커피쿠폰',cost:50},{id:'r2',name:'🛵 배민 1만원',cost:100},{id:'r3',name:'🍨 베라 파인트',cost:200}]};
@@ -132,10 +149,11 @@ const orderList=()=>[...db.orders].sort((a,b)=>b.created_at.localeCompare(a.crea
 let rev=0;
 async function loadRewards(){
   const mine=rev;
-  const [c,p,o]=await Promise.all([api('/rest/v1/settings?id=eq.1&select=rate,point,rewards'),api('/rest/v1/points?select=test_id,name,amount,created_at'),api('/rest/v1/orders?select=id,reward_id,name,cost,created_at,sent_at')]);
+  const [c,p,o]=await Promise.all([fsList('settings'),fsList('points'),fsList('orders')]);
   if(mine!==rev)return false;
   const old=JSON.stringify([db.config,db.points,db.orders]);
-  db.config=c[0]?{rate:c[0].rate,point:c[0].point,rewards:c[0].rewards.map(x=>({id:x.id,name:x.name,cost:x.cost}))}:null;db.points=p;db.orders=o;
+  const g=c.find(x=>x.id==='main');
+  db.config=g?{rate:g.v.rate,point:g.v.point,rewards:g.v.rewards.map(x=>({id:x.id,name:x.name,cost:x.cost}))}:null;db.points=p.map(x=>x.v);db.orders=o.map(x=>x.v);
   return old!==JSON.stringify([db.config,db.points,db.orders]);
 }
 const REWARD_VIEWS=['home','maker','shop','rewards','result'];
@@ -147,8 +165,8 @@ async function sync(){
   if(syncing){again=true;return}
   syncing=true;const before=netErr, g=gen;
   try{
-    const tests=await api('/rest/v1/tests?select=id,name,date,time,words');
-    const rows=await api('/rest/v1/runs?select=test_id,data');
+    const tests=(await fsList('tests')).map(x=>x.v);
+    const rows=(await fsList('runs')).map(x=>({test_id:x.id,data:x.v}));
     const safe=['cover','home','maker'].includes(view);
     const old=JSON.stringify([db.tests,db.runs]);
     if(safe&&g===gen){
@@ -167,7 +185,13 @@ async function sync(){
     for(const [id,r] of Object.entries(db.runs)){
       const t=testById(id), now=JSON.stringify(r);
       if(!t||now===db.synced[id]||(db.synced[id]===undefined&&rows.some(x=>x.test_id===id))||(r.sig!==undefined&&r.sig!==sig(t.words)))continue;
-      try{await api('/rest/v1/runs?on_conflict=test_id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:{test_id:id,data:JSON.parse(now),updated_at:new Date().toISOString()}});db.synced[id]=now}
+      try{await fsPut('runs',id,JSON.parse(now));db.synced[id]=now}
+      catch(e){if(![401,403,409].includes(e.status))throw e}
+    }
+    for(const [id,r] of Object.entries(db.runs)){
+      const t=testById(id);
+      if(!t||!eligible(r)||db.points.some(x=>x.test_id===id)||db.synced[id]!==JSON.stringify(r))continue;
+      try{await fsPut('points',id,{test_id:id,name:t.name,amount:cfg().point,created_at:new Date().toISOString()},true)}
       catch(e){if(![401,403,409].includes(e.status))throw e}
     }
     let rewarded=false;try{rewarded=await loadRewards()}catch(e){}
@@ -467,7 +491,6 @@ async function change(online,offline,errText){
   else offline();
   store();ui.err='';render();
 }
-const orderPath=id=>'/rest/v1/orders?id=eq.'+encodeURIComponent(id);
 /* ---------- 앱 설치 ---------- */
 let installEvent=null;
 const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -505,7 +528,12 @@ const actions={
   buy:async v=>{
     if(ui.buy!==v){ui.buy=v;ui.err='';return render()}
     const x=cfg().rewards.find(x=>x.id===v);ui.buy=null;if(!x||balance()<x.cost)return render();
-    await change(()=>api('/rest/v1/rpc/exchange',{method:'POST',body:{p_reward:v}}),
+    await change(async()=>{
+        await loadRewards();
+        if(balance()<x.cost){const e=new Error('bal');e.status=400;throw e}
+        const id='o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+        await fsPut('orders',id,{id,reward_id:x.id,name:x.name,cost:x.cost,created_at:new Date().toISOString(),sent_at:null},true);
+      },
       ()=>{db.orders.push({id:Date.now(),reward_id:x.id,name:x.name,cost:x.cost,created_at:new Date().toISOString(),sent_at:null});ui.tab='mine'},
       e=>e.status===400?'교환 불가 · 포인트 확인':'서버 연결 안 됨');
     if(!ui.err&&view==='shop'){ui.tab='mine';render()}
@@ -513,11 +541,11 @@ const actions={
   sent:async v=>{
     if(ui.sent!==v){ui.sent=v;ui.cancel=null;return render()}ui.sent=null;
     const at=new Date().toISOString();
-    await change(()=>asMaker(orderPath(v),{method:'PATCH',prefer:'return=minimal',body:{sent_at:at}}),()=>{const o=db.orders.find(o=>String(o.id)===v);if(o)o.sent_at=at},()=>'서버 저장 실패');
+    await change(()=>asMaker(k=>fsPut('orders',v,{...db.orders.find(o=>String(o.id)===v),sent_at:at},false,k)),()=>{const o=db.orders.find(o=>String(o.id)===v);if(o)o.sent_at=at},()=>'서버 저장 실패');
   },
   cancel:async v=>{
     if(ui.cancel!==v){ui.cancel=v;ui.sent=null;return render()}ui.cancel=null;
-    await change(()=>asMaker(orderPath(v),{method:'DELETE'}),()=>{db.orders=db.orders.filter(o=>String(o.id)!==v)},()=>'서버 저장 실패');
+    await change(()=>asMaker(k=>fsDel('orders',v,k)),()=>{db.orders=db.orders.filter(o=>String(o.id)!==v)},()=>'서버 저장 실패');
   },
   addReward:()=>{ui.cfg.rewards.push({id:'r'+Date.now(),name:'',cost:''});ui.saved=false;render()},
   rmReward:v=>{ui.cfg.rewards.splice(+v,1);ui.saved=false;render()},
@@ -525,7 +553,7 @@ const actions={
     const c={rate:+ui.cfg.rate,point:+ui.cfg.point,rewards:ui.cfg.rewards.map(x=>({id:x.id,name:String(x.name).trim(),cost:+x.cost}))};
     const int=(n,max)=>Number.isInteger(n)&&n>=1&&n<=max;
     if(!int(c.rate,100)||!int(c.point,10000)||c.rewards.some(x=>!x.name||!int(x.cost,1000000))){ui.err='입력값 확인';return render()}
-    await change(()=>asMaker('/rest/v1/settings?id=eq.1',{method:'PATCH',prefer:'return=minimal',body:c}),()=>{db.config=c},()=>'서버 저장 실패');
+    await change(()=>asMaker(k=>fsPut('settings','main',c,false,k)),()=>{db.config=c},()=>'서버 저장 실패');
     if(!ui.err&&view==='rewards'){ui.saved=true;render()}
   },
   go:v=>go(v,view==='between'&&v==='result'?{id:ui.id,practice:ui.practice}:{}),
@@ -555,7 +583,7 @@ const actions={
   resume:()=>go('editor'),
   edit:v=>{db.draft=Object.assign(JSON.parse(JSON.stringify(testById(v))),{paste:''});save();go('editor')},
   del:async v=>{if(ui.del!==v){ui.del=v;return render()}if(busy)return;
-    if(remote){busy=true;gen++;try{await asMaker('/rest/v1/tests?id=eq.'+encodeURIComponent(v),{method:'DELETE'})}catch(e){busy=false;return fail(e)}busy=false}
+    if(remote){busy=true;gen++;try{await asMaker(async k=>{await fsDel('tests',v,k);await fsDel('runs',v,k)})}catch(e){busy=false;return fail(e)}busy=false}
     db.tests=db.tests.filter(t=>t.id!==v);delete db.runs[v];delete db.synced[v];ui.del=null;save();render()},
   period:v=>{ui.period=v;render()},
   print:()=>{window.print()},
@@ -576,7 +604,7 @@ const actions={
       if((db.runs[t.id]||{}).plan&&!ui.confirmReset){ui.confirmReset=true;ui.err='풀이 기록이 삭제됨 · 한 번 더 누르면 저장';return render()}
     }
     const changed=old&&JSON.stringify(old.words)!==JSON.stringify(words);
-    if(remote){busy=true;gen++;try{await putTest(t);if(changed)await asMaker('/rest/v1/runs?test_id=eq.'+encodeURIComponent(t.id),{method:'DELETE'})}catch(e){busy=false;return fail(e)}busy=false}
+    if(remote){busy=true;gen++;try{await putTest(t);if(changed)await asMaker(k=>fsDel('runs',t.id,k))}catch(e){busy=false;return fail(e)}busy=false}
     if(changed){delete db.runs[t.id];delete db.synced[t.id]}
     db.tests=db.tests.filter(x=>x.id!==t.id).concat(t);db.draft=null;save();go('maker');
   }
@@ -602,8 +630,7 @@ app.addEventListener('submit',async e=>{
     if(remote){
       if(busy)return;busy=true;
       try{
-        const d=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:SB.email,password:c}});
-        if(await request('/rest/v1/rpc/is_maker',{method:'POST',body:{},token:d.access_token})!==true){ui.err='출제자 미등록 계정';busy=false;return render()}
+        const d=await request('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+encodeURIComponent(FB.apiKey),{method:'POST',body:{email:FB.email,password:c,returnSecureToken:true}});
         db.session=toSession(d);store();authed=true;busy=false;return go('maker');
       }catch(x){busy=false;ui.err=x.status===400?'인증 코드 오류':x.status===429?'잠시 후 다시 시도':'서버 연결 안 됨';return render()}
     }
